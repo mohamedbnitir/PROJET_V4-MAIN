@@ -13,6 +13,7 @@ interface AuthState {
   verifyMFA: (totpToken: string) => Promise<void>;
   logout: () => Promise<void>;
   loadUser: () => Promise<void>;
+  updateProfile: (input: { firstName?: string | null; lastName?: string | null }) => Promise<void>;
   hasRole: (...roles: UserRole[]) => boolean;
 }
 
@@ -112,6 +113,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // Cookie invalide ou absent — utilisateur non connecté
       set({ user: null, isAuthenticated: false, isLoading: false });
     }
+  },
+
+  updateProfile: async (input) => {
+    const updated = await authService.updateProfile(input);
+    set({
+      user: {
+        userId: updated.id,
+        email: updated.email,
+        role: updated.role,
+        firstName: updated.firstName ?? undefined,
+        lastName: updated.lastName ?? undefined,
+        mfaEnabled: updated.mfaEnabled,
+      },
+    });
   },
 
   hasRole: (...roles) => {

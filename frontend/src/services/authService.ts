@@ -25,12 +25,12 @@ class ApiServiceError extends Error {
 function unwrap<T>(res: { data: ApiResponse<T> }): T {
   const body = res.data;
 
-  // بعض الـ backends يرجعون success=false مع 200
+  // Certains reponses backend retournent success=false avec HTTP 200
   if (body && body.success === false) {
     throw new ApiServiceError(body.message || 'Request failed', 200, body);
   }
 
-  // إذا data غير موجودة
+  // Reponse sans champ data exploitable
   if (body?.data === undefined) {
     throw new ApiServiceError(body?.message || 'Empty response data', 200, body);
   }
@@ -39,13 +39,22 @@ function unwrap<T>(res: { data: ApiResponse<T> }): T {
 }
 
 function toServiceError(err: unknown): ApiServiceError {
-  const e = err as AxiosError<any>;
+  const e = err as AxiosError<{
+    message?: string;
+    error?: string | { message?: string; code?: string };
+  }>;
   const status = e.response?.status;
+  const rawError = e.response?.data?.error;
 
-  // رسالة backend لو متاحة
+  const errorObjectMessage =
+    rawError && typeof rawError === 'object' ? rawError.message : undefined;
+  const errorString = typeof rawError === 'string' ? rawError : undefined;
+
+  // Priorite au message structure renvoye par ApiResponse.error()
   const backendMsg =
+    errorObjectMessage ||
     e.response?.data?.message ||
-    e.response?.data?.error ||
+    errorString ||
     e.message ||
     'Request error';
 
@@ -179,6 +188,15 @@ export const authService = {
   async resetPassword(token: string, newPassword: string): Promise<void> {
     try {
       await api.post('/auth/reset-password', { token, newPassword });
+    } catch (err) {
+      throw toServiceError(err);
+    }
+  },
+
+  async updateProfile(input: { firstName?: string | null; lastName?: string | null }): Promise<User> {
+    try {
+      const res = await api.patch<ApiResponse<User>>('/auth/me', input);
+      return unwrap(res);
     } catch (err) {
       throw toServiceError(err);
     }
