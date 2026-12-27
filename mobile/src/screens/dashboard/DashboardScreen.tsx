@@ -42,7 +42,6 @@ export function DashboardScreen() {
 
   useEffect(() => {
     void loadAll(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemoMode]);
 
   const stats = computeDocumentStats(documents);

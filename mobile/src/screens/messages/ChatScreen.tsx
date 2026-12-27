@@ -45,7 +45,6 @@ export function ChatScreen({ route, navigation }: Props) {
     if (user) {
       void markConversationRead(conversationId, user.id, isDemoMode);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, isDemoMode]);
 
   const handleSend = async () => {

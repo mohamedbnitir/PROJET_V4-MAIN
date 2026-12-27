@@ -62,7 +62,6 @@ export function DocumentsScreen() {
     if (documents.length === 0) {
       void fetchDocuments(isDemoMode, false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemoMode]);
 
   const filtered = useMemo(

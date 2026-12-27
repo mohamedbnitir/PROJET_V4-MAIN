@@ -16,7 +16,6 @@ function getStore(): SecureStoreLike {
 
   try {
     // Chargement paresseux pour permettre l'execution des tests Jest hors runtime Expo
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const mod = require('expo-secure-store') as Partial<SecureStoreLike>;
     if (
       typeof mod.getItemAsync === 'function' &&

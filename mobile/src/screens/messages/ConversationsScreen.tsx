@@ -49,7 +49,6 @@ export function ConversationsScreen() {
 
   useEffect(() => {
     void fetchConversations(isDemoMode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemoMode, search]);
 
   const handleCreate = async () => {

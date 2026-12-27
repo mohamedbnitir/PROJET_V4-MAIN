@@ -51,7 +51,6 @@ export function NotificationsScreen() {
   useEffect(() => {
     void fetchNotifications(isDemoMode);
     void fetchPreferences(isDemoMode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemoMode]);
 
   const unreadCount = getUnreadCount();
