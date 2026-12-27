@@ -1,21 +1,17 @@
 import { Request, Response, NextFunction } from 'express';
 
 const HTML_ENTITY_MAP: Record<string, string> = {
-  '&': '&amp;',
   '<': '&lt;',
   '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-  '/': '&#x2F;',
   '`': '&#96;',
 };
-const HTML_ESCAPE_RE = /[&<>"'/`]/g;
+const HTML_ESCAPE_RE = /[<>`]/g;
 
 const DANGEROUS_PATTERNS = [
   /javascript\s*:/gi,
   /vbscript\s*:/gi,
   /data\s*:\s*text\/html/gi,
-  /on\w+\s*=/gi,
+  /\bon[a-z]+\s*=/gi,
   /<\s*script/gi,
   /<\s*iframe/gi,
   /<\s*object/gi,
@@ -23,26 +19,30 @@ const DANGEROUS_PATTERNS = [
   /<\s*svg[\s>]/gi,
   /<\s*math[\s>]/gi,
   /expression\s*\(/gi,
-  /url\s*\(/gi,
   /-moz-binding\s*:/gi,
 ];
 
 const escapeHtml = (str: unknown): string => {
   if (str == null || typeof str !== 'string') return String(str ?? '');
-  let escaped = str.replace(HTML_ESCAPE_RE, (char) => HTML_ENTITY_MAP[char] ?? char);
+  let cleaned = str;
   for (const pattern of DANGEROUS_PATTERNS) {
-    escaped = escaped.replace(pattern, '');
+    cleaned = cleaned.replace(pattern, '');
   }
-  return escaped;
+  return cleaned.replace(HTML_ESCAPE_RE, (char) => HTML_ENTITY_MAP[char] ?? char);
 };
 
-// Champs sensibles à NE PAS sanitizer (mots de passe, etc.)
-// car l'échappement HTML modifie les caractères spéciaux et casse bcrypt.compare()
+// Champs sensibles à ne pas modifier (mots de passe, jetons JWT/MFA/reset)
 const SKIP_SANITIZE_KEYS = new Set([
   'password',
   'currentPassword',
   'newPassword',
   'confirmPassword',
+  'token',
+  'refreshToken',
+  'pendingToken',
+  'totpToken',
+  'secret',
+  'otpauthUrl',
 ]);
 
 const sanitizeObject = (obj: unknown, depth = 0, parentKey?: string): unknown => {

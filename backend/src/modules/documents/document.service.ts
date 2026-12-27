@@ -368,7 +368,7 @@ export const documentService = {
     userRole: string,
     ipAddress = 'unknown'
   ): Promise<Document> => {
-    const accessContext = await getDocumentOwnershipContext(id, userId, userRole, { includeDeleted: true });
+    const accessContext = await getDocumentOwnershipContext(id, userId, userRole, { includeDeleted: false });
     if (!accessContext.isOwner && !accessContext.isAdmin && !accessContext.sharedAccess?.canUpdate) {
       throw AppError.forbidden('Vous ne pouvez pas enrichir ce document avec des donnees IA');
     }
@@ -462,7 +462,7 @@ export const documentService = {
   },
 
   delete: async (id: string, userId: string, userRole: string, ipAddress = 'unknown'): Promise<void> => {
-    const accessContext = await getDocumentOwnershipContext(id, userId, userRole, { includeDeleted: true });
+    const accessContext = await getDocumentOwnershipContext(id, userId, userRole, { includeDeleted: false });
     if (!accessContext.isOwner && !accessContext.isAdmin && !accessContext.sharedAccess?.canDelete) {
       throw AppError.forbidden('Vous ne pouvez pas supprimer ce document');
     }
@@ -500,7 +500,7 @@ export const documentService = {
   },
 
   restore: async (id: string, userId: string, userRole: string, ipAddress = 'unknown'): Promise<Document> => {
-    const accessContext = await getDocumentOwnershipContext(id, userId, userRole);
+    const accessContext = await getDocumentOwnershipContext(id, userId, userRole, { includeDeleted: true });
     if (!accessContext.isOwner && !accessContext.isAdmin && !accessContext.sharedAccess?.canDelete) {
       throw AppError.forbidden('Vous ne pouvez pas restaurer ce document');
     }

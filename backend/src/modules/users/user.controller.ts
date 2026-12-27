@@ -126,23 +126,6 @@ export const activate = async (req: Request, res: Response): Promise<void> => {
   ApiResponse.success(res, user, 'Utilisateur active');
 };
 
-const DEBUG_LOG_USER = (data: Record<string, unknown>) => {
-  fetch('http://127.0.0.1:7538/ingest/8d912442-da40-47b9-974f-aab27a9fe5a2', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Debug-Session-Id': '8bac40',
-    },
-    body: JSON.stringify({
-      sessionId: '8bac40',
-      location: 'user.controller.ts createAdminUser',
-      message: 'admin-create-user',
-      data,
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-};
-
 export const createAdminUser = async (req: Request, res: Response): Promise<void> => {
   const body = req.body as {
     role?: string;
@@ -152,10 +135,7 @@ export const createAdminUser = async (req: Request, res: Response): Promise<void
     lastName?: string;
   };
 
-  DEBUG_LOG_USER({ hypothesisId: 'H3', bodyKeys: Object.keys(body ?? {}), role: body?.role });
-
   if (!body.role) {
-    DEBUG_LOG_USER({ hypothesisId: 'H4', branch: 'missing_role' });
     ApiResponse.error(res, 'role requis', HttpStatus.BAD_REQUEST);
     return;
   }
@@ -168,21 +148,11 @@ export const createAdminUser = async (req: Request, res: Response): Promise<void
     UserRole.CONSULTANT,
   ];
 
-  DEBUG_LOG_USER({
-    hypothesisId: 'H3',
-    allowedRoles,
-    roleValue: body.role,
-    includes: allowedRoles.includes(body.role as UserRole),
-  });
-
   const role = body.role as UserRole;
   if (!allowedRoles.includes(role)) {
-    DEBUG_LOG_USER({ hypothesisId: 'H3', branch: 'role_not_allowed' });
     ApiResponse.error(res, 'Role non autorise pour la creation via /admin/users', HttpStatus.BAD_REQUEST);
     return;
   }
-
-  DEBUG_LOG_USER({ hypothesisId: 'H4', branch: 'before_validateRegisterInput' });
 
   const { email, password, firstName, lastName } = validateRegisterInput(req.body);
 

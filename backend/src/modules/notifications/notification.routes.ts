@@ -44,8 +44,30 @@ router.get('/preferences', async (req, res): Promise<void> => {
   ApiResponse.success(res, preferences, 'Preferences de notification');
 });
 
+const ALLOWED_PREFERENCE_KEYS = [
+  'emailEnabled',
+  'inAppEnabled',
+  'docApprovedNotif',
+  'docRejectedNotif',
+  'workflowNotif',
+  'securityNotif',
+] as const;
+
 router.patch('/preferences', async (req, res): Promise<void> => {
-  const preferences = await notificationService.updatePreferences(req.user!.userId, req.body as Record<string, unknown>);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const updates: Record<string, boolean> = {};
+
+  for (const key of ALLOWED_PREFERENCE_KEYS) {
+    if (body[key] !== undefined) {
+      if (typeof body[key] !== 'boolean') {
+        ApiResponse.error(res, `La preference "${key}" doit etre un booleen`, 400);
+        return;
+      }
+      updates[key] = body[key] as boolean;
+    }
+  }
+
+  const preferences = await notificationService.updatePreferences(req.user!.userId, updates);
   ApiResponse.success(res, preferences, 'Preferences mises a jour');
 });
 

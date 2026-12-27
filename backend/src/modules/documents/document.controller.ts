@@ -2,9 +2,10 @@
 
 import { Request, Response } from 'express';
 import { ApiResponse } from '../../shared/ApiResponse';
-import { HttpStatus, DocumentCategory, ConfidentialityLevel, DocumentStatus } from '../../shared/enums';
+import { HttpStatus } from '../../shared/enums';
 import { documentService } from './document.service';
-import type { DocumentAIInsightsUpdate, DocumentUpdate } from './document.model';
+import { validateDocumentUpdateInput, validateDocumentUploadInput } from './document.validation';
+import type { DocumentAIInsightsUpdate } from './document.model';
 import storageService from '../../config/storage';
 import { decrypt } from '../../utils/encryption';
 
@@ -85,29 +86,16 @@ export const upload = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const body = req.body as { title?: string; description?: string; category?: string; confidentialityLevel?: string; tags?: string };
-  if (!body.title || !body.category || !body.confidentialityLevel) {
-    ApiResponse.error(res, 'title, category et confidentialityLevel requis', HttpStatus.BAD_REQUEST);
-    return;
-  }
-
-  const category = body.category as DocumentCategory;
-  const confidentialityLevel = body.confidentialityLevel as ConfidentialityLevel;
-  if (!Object.values(DocumentCategory).includes(category) || !Object.values(ConfidentialityLevel).includes(confidentialityLevel)) {
-    ApiResponse.error(res, 'category ou confidentialityLevel invalide', HttpStatus.BAD_REQUEST);
-    return;
-  }
-
-  const tags = body.tags ? (Array.isArray(body.tags) ? body.tags : JSON.parse(body.tags || '[]')) : [];
+  const input = validateDocumentUploadInput((req.body ?? {}) as Record<string, unknown>);
   const ipAddress = req.ip ?? req.socket.remoteAddress ?? 'unknown';
   const doc = await documentService.upload(
     file,
     {
-      title: body.title,
-      description: body.description ?? null,
-      category,
-      confidentialityLevel,
-      tags,
+      title: input.title,
+      description: input.description ?? null,
+      category: input.category,
+      confidentialityLevel: input.confidentialityLevel,
+      tags: input.tags,
     },
     req.user!.userId,
     ipAddress
@@ -116,15 +104,7 @@ export const upload = async (req: Request, res: Response): Promise<void> => {
 };
 
 export const update = async (req: Request, res: Response): Promise<void> => {
-  const body = req.body as Record<string, unknown>;
-  const data: DocumentUpdate = {};
-  if (body.title != null) data.title = body.title as string;
-  if (body.description !== undefined) data.description = body.description as string | null;
-  if (body.category != null) data.category = body.category as DocumentCategory;
-  if (body.confidentialityLevel != null) data.confidentialityLevel = body.confidentialityLevel as ConfidentialityLevel;
-  if (body.tags != null) data.tags = Array.isArray(body.tags) ? (body.tags as string[]) : [];
-  if (body.status != null) data.status = body.status as DocumentStatus;
-
+  const data = validateDocumentUpdateInput((req.body ?? {}) as Record<string, unknown>);
   const ipAddress = req.ip ?? req.socket.remoteAddress ?? 'unknown';
   const doc = await documentService.update(req.params['id']!, data, req.user!.userId, req.user!.role, ipAddress);
   ApiResponse.success(res, doc, 'Document mis a jour');

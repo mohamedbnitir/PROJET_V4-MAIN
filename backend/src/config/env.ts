@@ -254,6 +254,10 @@ const buildEnvConfig = (): EnvConfig => {
     LOG_FILE: getOptional('LOG_FILE', 'logs/app.log'),
   };
 
+  if (!/^[0-9a-fA-F]{64}$/.test(config.ENCRYPTION_KEY)) {
+    throw new Error('[ENV] ENCRYPTION_KEY invalide : doit contenir exactement 64 caracteres hexadecimaux (32 octets AES-256).');
+  }
+
   return config;
 };
 
