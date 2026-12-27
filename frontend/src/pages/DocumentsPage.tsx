@@ -460,7 +460,7 @@ export function DocumentsPage() {
     });
 
     const qualityScore = (doc: Document) => {
-      const hasDescription = Boolean(doc.description?.trim()) ? 1 : 0;
+      const hasDescription = doc.description?.trim() ? 1 : 0;
       const hasTags = doc.tags.length > 0 ? 1 : 0;
       const versionBonus = doc.currentVersion > 1 ? 1 : 0;
       return hasDescription + hasTags + versionBonus;

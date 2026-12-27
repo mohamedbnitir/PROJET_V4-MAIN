@@ -149,7 +149,7 @@ export const documentService = {
     }
 
     try {
-      const result = await db.query(
+      await db.query(
         `INSERT INTO documents
          (id, title, description, category, confidentiality_level, status, storage_key,
           original_filename, mime_type, file_size, file_hash, version, tags, uploaded_by)
@@ -473,7 +473,7 @@ export const documentService = {
     );
     if (!docResult.rows[0]) throw AppError.notFound('Document');
 
-    const result = await db.query(
+    await db.query(
       `UPDATE documents SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
       [id]
     );
@@ -511,7 +511,7 @@ export const documentService = {
     );
     if (!existing.rows[0]) throw AppError.notFound('Document');
 
-    const result = await db.query(
+    await db.query(
       `UPDATE documents SET deleted_at = NULL, updated_at = NOW() WHERE id = $1 AND deleted_at IS NOT NULL RETURNING *`,
       [id]
     );
@@ -544,7 +544,7 @@ export const documentService = {
     );
     if (!existing.rows[0]) throw AppError.notFound('Document');
 
-    const result = await db.query('DELETE FROM documents WHERE id = $1 AND deleted_at IS NOT NULL', [id]);
+    await db.query('DELETE FROM documents WHERE id = $1 AND deleted_at IS NOT NULL', [id]);
 
     await createAuditLog({
       userId,

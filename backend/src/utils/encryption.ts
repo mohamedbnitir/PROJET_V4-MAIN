@@ -122,6 +122,8 @@ export const safeCompare = (a: string, b: string): boolean => {
 export const sanitizeFilename = (filename: string): string => {
   if (!filename || typeof filename !== 'string') return 'unnamed';
   return filename
+    // Control characters must not appear in downloaded filenames.
+    // eslint-disable-next-line no-control-regex
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
     .replace(/\s+/g, '_')
     .replace(/\.{2,}/g, '.')

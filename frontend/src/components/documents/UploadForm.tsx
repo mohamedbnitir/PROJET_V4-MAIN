@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, useCallback, type FormEvent } from 'react';
 import { Ban, CheckCircle2, Plus, Tag, Upload, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import axios from 'axios';
 
 import { documentService } from '@/services/documentService';
 import { validateRequired } from '@/utils/validators';
@@ -166,13 +167,15 @@ export function UploadForm({ initialValues }: UploadFormProps) {
       setProgress(100);
       toast.success('Document importe avec succes');
       navigate(`/documents/${createdDocument.id}`);
-    } catch (err: any) {
-      if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+    } catch (err: unknown) {
+      if (axios.isCancel(err)) {
         toast('Import annule', { icon: '🛑' });
         return;
       }
 
-      const message = err?.response?.data?.message ?? "Erreur lors de l'import";
+      const payload = axios.isAxiosError<{ error?: { message?: string }; message?: string }>(err)
+        ? err.response?.data : undefined;
+      const message = payload?.error?.message ?? payload?.message ?? "Erreur lors de l'import";
       setError(message);
     } finally {
       setIsUploading(false);

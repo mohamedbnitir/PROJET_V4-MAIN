@@ -2,7 +2,6 @@
 
 import db from '../../config/database';
 import { AppError } from '../../shared/AppError';
-import type { Document } from './document.model';
 
 // ─────────────────────────────────────────────
 // Types

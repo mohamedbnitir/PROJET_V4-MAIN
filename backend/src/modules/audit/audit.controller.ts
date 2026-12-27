@@ -62,6 +62,6 @@ export const exportCsv = async (req: Request, res: Response): Promise<void> => {
 
   const csv = await auditService.exportCsv(filters);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename=\"audit-logs.csv\"');
+  res.setHeader('Content-Disposition', 'attachment; filename="audit-logs.csv"');
   res.status(HttpStatus.OK).send(csv);
 };
