@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "GED Mobile",
+    "slug": "ged-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0F3D3E"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ma.ged.mobile"
+    },
+    "android": {
+      "package": "ma.ged.mobile",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0F3D3E"
+      },
+      "permissions": [
+        "INTERNET"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "extra": {
+      "apiUrl": "http://10.0.2.2:5000/api/v1",
+      "enableDemoMode": true
+    }
+  }
+}
