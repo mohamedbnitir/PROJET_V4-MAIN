@@ -18,6 +18,9 @@
       }
     },
     "production": {
+      "env": {
+        "EXPO_PUBLIC_ENABLE_DEMO_MODE": "false"
+      },
       "android": {
         "buildType": "app-bundle"
       }

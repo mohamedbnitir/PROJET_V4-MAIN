@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { ConversationSummary, InternalMessage, UserProfile } from '@/types';
 import { normalizeApiError } from '@/services/apiClient';
 import { messageService } from '@/services/messageService';
+import { sessionScope } from '@/services/sessionScope';
 
 interface MessageStoreState {
   conversations: ConversationSummary[];
@@ -46,19 +47,24 @@ export const useMessageStore = create<MessageStoreState>((set, get) => ({
   setSearch: (search) => set({ search }),
 
   fetchConversations: async (isDemo) => {
+    const session = sessionScope.current();
     set({ isLoading: true, error: null });
     try {
       const conversations = await messageService.listConversations(isDemo, get().search);
+      if (!sessionScope.isCurrent(session)) return;
       set({ conversations, isLoading: false });
     } catch (err) {
+      if (!sessionScope.isCurrent(session)) return;
       set({ isLoading: false, error: normalizeApiError(err).message });
     }
   },
 
   fetchMessages: async (conversationId, isDemo) => {
+    const session = sessionScope.current();
     set({ isLoading: true, error: null });
     try {
       const list = await messageService.listMessages(conversationId, isDemo);
+      if (!sessionScope.isCurrent(session)) return;
       set((state) => ({
         messagesByConversation: {
           ...state.messagesByConversation,
@@ -67,14 +73,17 @@ export const useMessageStore = create<MessageStoreState>((set, get) => ({
         isLoading: false,
       }));
     } catch (err) {
+      if (!sessionScope.isCurrent(session)) return;
       set({ isLoading: false, error: normalizeApiError(err).message });
     }
   },
 
   sendMessage: async (conversationId, body, sender, isDemo) => {
+    const session = sessionScope.current();
     set({ isSending: true, error: null });
     try {
       const sent = await messageService.sendMessage(conversationId, body, sender, isDemo);
+      if (!sessionScope.isCurrent(session)) throw new Error('Session terminee.');
       set((state) => ({
         isSending: false,
         messagesByConversation: {
@@ -101,15 +110,17 @@ export const useMessageStore = create<MessageStoreState>((set, get) => ({
       return sent;
     } catch (err) {
       const apiErr = normalizeApiError(err);
-      set({ isSending: false, error: apiErr.message });
+      if (sessionScope.isCurrent(session)) set({ isSending: false, error: apiErr.message });
       throw apiErr;
     }
   },
 
   createConversation: async (input, sender, isDemo) => {
+    const session = sessionScope.current();
     set({ isSending: true, error: null });
     try {
       const conv = await messageService.createConversation(input, sender, isDemo);
+      if (!sessionScope.isCurrent(session)) throw new Error('Session terminee.');
       set((state) => ({
         isSending: false,
         conversations: [conv, ...state.conversations],
@@ -117,13 +128,15 @@ export const useMessageStore = create<MessageStoreState>((set, get) => ({
       return conv;
     } catch (err) {
       const apiErr = normalizeApiError(err);
-      set({ isSending: false, error: apiErr.message });
+      if (sessionScope.isCurrent(session)) set({ isSending: false, error: apiErr.message });
       throw apiErr;
     }
   },
 
   markConversationRead: async (conversationId, userId, isDemo) => {
+    const session = sessionScope.current();
     await messageService.markRead(conversationId, userId, isDemo);
+    if (!sessionScope.isCurrent(session)) return;
     set((state) => ({
       conversations: state.conversations.map((c) =>
         c.id === conversationId ? { ...c, unreadCount: 0 } : c
@@ -133,4 +146,9 @@ export const useMessageStore = create<MessageStoreState>((set, get) => ({
 
   getTotalUnread: () =>
     get().conversations.reduce((sum, conv) => sum + conv.unreadCount, 0),
+}));
+
+sessionScope.onReset(() => useMessageStore.setState({
+  conversations: [], messagesByConversation: {}, search: '',
+  isLoading: false, isSending: false, error: null,
 }));

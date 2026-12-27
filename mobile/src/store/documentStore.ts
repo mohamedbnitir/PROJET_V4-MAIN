@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { DocumentFilterState, GedDocument } from '@/types';
 import { normalizeApiError } from '@/services/apiClient';
 import { documentService } from '@/services/documentService';
+import { sessionScope } from '@/services/sessionScope';
 import {
   DEFAULT_DOCUMENT_FILTERS,
   filterAndSortDocuments,
@@ -35,11 +36,14 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
   error: null,
 
   fetchDocuments: async (isDemo, refresh = false) => {
+    const session = sessionScope.current();
     set(refresh ? { isRefreshing: true, error: null } : { isLoading: true, error: null });
     try {
       const documents = await documentService.list(isDemo);
+      if (!sessionScope.isCurrent(session)) return;
       set({ documents, isLoading: false, isRefreshing: false, error: null });
     } catch (err) {
+      if (!sessionScope.isCurrent(session)) return;
       set({
         isLoading: false,
         isRefreshing: false,
@@ -59,7 +63,9 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
   resetFilters: () => set({ filters: { ...DEFAULT_DOCUMENT_FILTERS } }),
 
   submitDocument: async (id, isDemo) => {
+    const session = sessionScope.current();
     const updated = await documentService.submitForWorkflow(id, isDemo);
+    if (!sessionScope.isCurrent(session)) throw new Error('Session terminee.');
     set((state) => ({
       documents: state.documents.map((d) => (d.id === id ? updated : d)),
     }));
@@ -67,7 +73,9 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
   },
 
   approveDocument: async (id, isDemo) => {
+    const session = sessionScope.current();
     const updated = await documentService.approve(id, isDemo);
+    if (!sessionScope.isCurrent(session)) throw new Error('Session terminee.');
     set((state) => ({
       documents: state.documents.map((d) => (d.id === id ? updated : d)),
     }));
@@ -75,7 +83,9 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
   },
 
   rejectDocument: async (id, reason, isDemo) => {
+    const session = sessionScope.current();
     const updated = await documentService.reject(id, reason, isDemo);
+    if (!sessionScope.isCurrent(session)) throw new Error('Session terminee.');
     set((state) => ({
       documents: state.documents.map((d) => (d.id === id ? updated : d)),
     }));
@@ -88,4 +98,9 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
   },
 
   clearError: () => set({ error: null }),
+}));
+
+sessionScope.onReset(() => useDocumentStore.setState({
+  documents: [], filters: { ...DEFAULT_DOCUMENT_FILTERS },
+  isLoading: false, isRefreshing: false, error: null,
 }));

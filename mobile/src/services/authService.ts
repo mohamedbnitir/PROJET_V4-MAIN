@@ -2,6 +2,7 @@ import { DEMO_CURRENT_USER } from '@/data/demoData';
 import type { ApiEnvelope, LoginResponse, UserProfile } from '@/types';
 import { apiClient, normalizeApiError } from './apiClient';
 import { tokenStorage } from './tokenStorage';
+import { sessionScope } from './sessionScope';
 
 let demoProfile: UserProfile = { ...DEMO_CURRENT_USER };
 
@@ -15,6 +16,7 @@ export const authService = {
     password: string,
     isDemo: boolean
   ): Promise<{ requiresMFA: boolean; userId: string; pendingToken?: string }> {
+    const session = sessionScope.current();
     if (isDemo) {
       return { requiresMFA: false, userId: demoProfile.id };
     }
@@ -28,6 +30,7 @@ export const authService = {
       if (!data) throw new Error('Reponse de connexion invalide.');
 
       if (data.requiresMFA) {
+        if (!data.pendingToken) throw new Error('Session MFA absente de la reponse.');
         return {
           requiresMFA: true,
           userId: data.userId,
@@ -35,9 +38,10 @@ export const authService = {
         };
       }
 
-      if (data.tokens?.accessToken && data.tokens?.refreshToken) {
-        await tokenStorage.saveTokens(data.tokens.accessToken, data.tokens.refreshToken);
+      if (!data.tokens?.accessToken || !data.tokens?.refreshToken) {
+        throw new Error('Jetons de session absents de la reponse.');
       }
+      await tokenStorage.saveTokens(data.tokens.accessToken, data.tokens.refreshToken, session);
 
       return { requiresMFA: false, userId: data.userId };
     } catch (err) {
@@ -51,6 +55,7 @@ export const authService = {
     pendingToken: string,
     isDemo: boolean
   ): Promise<void> {
+    const session = sessionScope.current();
     if (isDemo) {
       if (totpToken.replace(/\s/g, '').length !== 6) {
         throw new Error('Code MFA a 6 chiffres requis.');
@@ -64,9 +69,8 @@ export const authService = {
         { userId, totpToken: totpToken.replace(/\s/g, ''), pendingToken }
       );
       const tokens = res.data.data?.tokens;
-      if (tokens?.accessToken && tokens?.refreshToken) {
-        await tokenStorage.saveTokens(tokens.accessToken, tokens.refreshToken);
-      }
+      if (!tokens?.accessToken || !tokens?.refreshToken) throw new Error('Reponse MFA invalide.');
+      await tokenStorage.saveTokens(tokens.accessToken, tokens.refreshToken, session);
     } catch (err) {
       throw normalizeApiError(err);
     }
@@ -114,6 +118,7 @@ export const authService = {
 
   async logout(isDemo: boolean): Promise<void> {
     if (isDemo) {
+      await tokenStorage.clearTokens();
       return;
     }
 

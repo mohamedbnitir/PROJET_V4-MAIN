@@ -184,21 +184,34 @@ Aucune capture n'est fabriquée. Une fois `npm start` lancé sur émulateur ou E
 
 ### Ce qui a été vérifié dans cet environnement
 
-- `node`, `npm` et `java` n'étaient **pas présents dans le `PATH`** de la machine lors de cette session : les commandes `npm install`, `npm test`, `eslint`, `tsc`, `expo start` et la génération d'APK Android **n'ont donc pas pu être exécutées** (aucun résultat fabriqué).
-- Vérifications statiques exécutées avec Python 3.12 et Git :
-  - Validation JSON de 8 fichiers de configuration (`package.json`, `tsconfig*.json`, `app.json`, `eas.json`) : OK.
-  - Scan des fuites debug (`7538`, `DEBUG_LOG`, `8bac40`) sur `backend/src`, `frontend/src`, `mobile/src` : 0 occurrence restante.
-  - Résolution de tous les imports `@/` et relatifs dans `mobile/` et les fichiers backend ajoutés/modifiés : 0 import cassé.
-  - Contrôle Git des fichiers `.env` : 0 fichier secret suivi.
-  - Contrôle des imports inutilisés dans `mobile/src` : 1 import inutilisé (`radii` dans `DocumentDetailScreen.tsx`) détecté et corrigé.
+Contrôles relancés le 27 décembre 2026, avec Node v26.15.1 disponible dans `C:\Program Files\nodejs` :
+
+| Périmètre | Tests | Lint | TypeScript | Compilation |
+| --- | --- | --- | --- | --- |
+| Mobile | 20 tests Jest réussis, 4 suites | Réussi | Réussi | Export Android Expo réussi |
+| Backend | 11 tests réussis | Réussi | Réussi | `npm run build` réussi |
+| Web | 7 tests réussis | Réussi | Réussi | Build Vite réussi |
+
+L'export mobile dans `mobile/dist` contient un bundle Hermes et ses ressources : **ce n'est pas un APK installable**. Aucun APK ni AAB n'a été produit. Java n'est pas disponible dans le PATH vérifié. Le build web signale une base Browserslist ancienne.
+
+Les tests couvrent les validateurs, des calculs métier et les stores mobiles avec données fictives. Les six nouveaux tests de session vérifient notamment la purge après déconnexion, les réponses tardives, les écritures de jetons obsolètes et la conservation des jetons hors ligne. Ils ne remplacent pas une recette sur appareil relié à PostgreSQL, Redis et MinIO.
+
+L'audit `npm audit --json` mobile signale **21 alertes : 15 modérées, 5 élevées et 1 critique**, notamment dans l'arbre d'outillage Expo. Une migration majeure coordonnée est nécessaire pour plusieurs correctifs proposés. Aucun `npm audit fix --force` n'a été exécuté. Ne pas considérer cette version comme prête pour la production.
 
 ### Limites connues
 
 1. **Application mobile non publiée** : pas de build signé APK/AAB généré dans cet environnement (voir section EAS ci-dessus).
-2. **ESLint TypeScript** : `frontend/` et `mobile/` incluent désormais `.eslintrc.cjs` (`eslint:recommended`), mais `@typescript-eslint/parser` et `@typescript-eslint/eslint-plugin` devront être installés pour une analyse ESLint complète des fichiers `.ts/.tsx`.
+2. **Dépendances et validation sur appareil** : les dépendances vulnérables restent à traiter et les parcours réels API/MFA/documents/messagerie restent à tester de bout en bout. Le lint TypeScript est maintenant installé et opérationnel dans les trois applications.
 3. **Upload mobile & prévisualisation PDF native** : non intégrés dans cette v1 mobile (le backend `/documents` est prêt pour `multipart/form-data`).
 4. **Messagerie temps réel** : basée sur REST (pas encore de WebSocket / Socket.IO).
 5. **Notifications push natives** : gérées in-app via REST (intégration Expo Push Notifications possible en v2).
+6. **Messagerie mobile en mode API** : la sélection des destinataires utilise encore des données de démonstration ; son raccordement à des contacts autorisés du backend reste à terminer. Les autorisations par document des discussions et workflows doivent être couvertes par des tests d'intégration.
+
+### Corrections de consolidation avec Codex
+
+Cette reprise conserve le projet existant. Elle ajoute l'isolation des stores entre sessions, le rejet des réponses obsolètes, la validation des jetons de connexion/MFA, un stockage SecureStore sans repli silencieux en mémoire et la désactivation du mode démo dans le profil EAS production. Elle corrige aussi l'affichage des erreurs structurées lors des imports web et configure le lint TypeScript backend/web/mobile.
+
+Le commit `chore(baseline)` est une photographie du travail reçu, pas une preuve d'auteur de chaque ligne. Les contributions antérieures peuvent déjà inclure une assistance IA. Les modifications suivantes sont des améliorations réalisées avec Codex, à distinguer du travail initial dans une candidature.
 
 ---
 
