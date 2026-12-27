@@ -102,18 +102,15 @@ export const workflowService = {
   },
 
   approve: async (documentId: string, userId: string, ipAddress: string): Promise<WorkflowInstance> => {
-    const docResult = await db.query<{ uploaded_by: string; title: string }>(
-      'SELECT uploaded_by, title FROM documents WHERE id = $1 AND deleted_at IS NULL',
+    const docResult = await db.query<{ uploaded_by: string; title: string; status: string }>(
+      'SELECT uploaded_by, title, status FROM documents WHERE id = $1 AND deleted_at IS NULL',
       [documentId]
     );
     if (!docResult.rows[0]) throw AppError.notFound('Document');
 
     const workflow = await workflowService.getOrCreate(documentId);
-    if (workflow.status === WorkflowStatus.APPROVED) {
-      throw AppError.conflict('Ce document est deja approuve');
-    }
-    if (workflow.status === WorkflowStatus.REJECTED) {
-      throw AppError.badRequest('Un document rejete ne peut pas etre approuve');
+    if (workflow.status !== WorkflowStatus.IN_PROGRESS || docResult.rows[0].status !== DocumentStatus.EN_ATTENTE) {
+      throw AppError.conflict('Seul un document en attente peut etre approuve');
     }
 
     await db.query(
@@ -146,15 +143,15 @@ export const workflowService = {
   },
 
   reject: async (documentId: string, userId: string, reason: string, ipAddress: string): Promise<WorkflowInstance> => {
-    const docResult = await db.query<{ uploaded_by: string; title: string }>(
-      'SELECT uploaded_by, title FROM documents WHERE id = $1 AND deleted_at IS NULL',
+    const docResult = await db.query<{ uploaded_by: string; title: string; status: string }>(
+      'SELECT uploaded_by, title, status FROM documents WHERE id = $1 AND deleted_at IS NULL',
       [documentId]
     );
     if (!docResult.rows[0]) throw AppError.notFound('Document');
 
     const workflow = await workflowService.getOrCreate(documentId);
-    if (workflow.status === WorkflowStatus.APPROVED) {
-      throw AppError.badRequest('Un document approuve ne peut pas etre rejete');
+    if (workflow.status !== WorkflowStatus.IN_PROGRESS || docResult.rows[0].status !== DocumentStatus.EN_ATTENTE) {
+      throw AppError.conflict('Seul un document en attente peut etre rejete');
     }
 
     await db.query(

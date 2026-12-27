@@ -11,6 +11,16 @@ export function resetDemoAuthState(): void {
 }
 
 export const authService = {
+  async register(input: { email: string; password: string; firstName: string; lastName: string }): Promise<void> {
+    const session = sessionScope.current();
+    const res = await apiClient.post<ApiEnvelope<{ tokens?: { accessToken: string; refreshToken: string } }>>(
+      '/auth/register',
+      { ...input, email: input.email.trim().toLowerCase(), firstName: input.firstName.trim(), lastName: input.lastName.trim() }
+    );
+    const tokens = res.data.data?.tokens;
+    if (!tokens?.accessToken || !tokens?.refreshToken) throw new Error('Session absente de la reponse.');
+    await tokenStorage.saveTokens(tokens.accessToken, tokens.refreshToken, session);
+  },
   async login(
     email: string,
     password: string,

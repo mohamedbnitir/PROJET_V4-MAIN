@@ -3,6 +3,7 @@ import { verifyAccessToken, extractBearerToken, JwtAccessPayload } from '../conf
 import { redisService } from '../config/redis';
 import { AppError } from '../shared/AppError';
 import { HttpStatus, UserRole } from '../shared/enums';
+import db from '../config/database';
 
 export type { AuthenticatedUser } from '../types/express';
 
@@ -50,10 +51,17 @@ export const authenticate = async (
       throw AppError.unauthorized('Session invalidée. Veuillez vous reconnecter.');
     }
 
+    const account = await db.query<{ status: string; role: UserRole; email: string }>(
+      'SELECT status, role, email FROM users WHERE id = $1', [payload.sub]
+    );
+    if (account.rows[0]?.status !== 'ACTIVE') {
+      throw AppError.unauthorized('Compte inactif. Veuillez contacter un administrateur.');
+    }
+
     req.user = {
       userId: payload.sub,
-      email: payload.email,
-      role: payload.role as UserRole,
+      email: account.rows[0].email,
+      role: account.rows[0].role,
       sessionId: payload.sessionId,
     };
 
@@ -95,10 +103,18 @@ export const optionalAuthenticate = async (
       return;
     }
 
+    const account = await db.query<{ status: string; role: UserRole; email: string }>(
+      'SELECT status, role, email FROM users WHERE id = $1', [payload.sub]
+    );
+    if (account.rows[0]?.status !== 'ACTIVE') {
+      next();
+      return;
+    }
+
     req.user = {
       userId: payload.sub,
-      email: payload.email,
-      role: payload.role as UserRole,
+      email: account.rows[0].email,
+      role: account.rows[0].role,
       sessionId: payload.sessionId,
     };
   } catch {

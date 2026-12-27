@@ -5,6 +5,7 @@
   "description": "Application mobile React Native / Expo / TypeScript pour la plateforme GED IA",
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
+    "postinstall": "node scripts/patch-metro-image-size.cjs",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
@@ -43,5 +44,13 @@
     "jest": "^29.7.0",
     "ts-jest": "^29.2.5",
     "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "tar": "8.2.2",
+    "image-size": "2.4.0",
+    "postcss": "8.5.35",
+    "@expo/plist": {
+      "@xmldom/xmldom": "0.8.15"
+    }
   }
 }

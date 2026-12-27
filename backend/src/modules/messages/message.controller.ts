@@ -5,6 +5,13 @@ import { ApiResponse } from '../../shared/ApiResponse';
 import { messageService } from './message.service';
 import { validateCreateConversationInput, validateSendMessageInput } from './message.validation';
 
+export const listContacts = async (req: Request, res: Response): Promise<void> => {
+  const search = typeof req.query['search'] === 'string' ? req.query['search'] : undefined;
+  const documentId = typeof req.query['documentId'] === 'string' ? req.query['documentId'] : undefined;
+  const contacts = await messageService.listContacts(req.user!.userId, search, documentId);
+  ApiResponse.success(res, contacts, 'Contacts disponibles');
+};
+
 export const listConversations = async (req: Request, res: Response): Promise<void> => {
   const search = typeof req.query['search'] === 'string' ? req.query['search'] : undefined;
   const conversations = await messageService.listConversations(req.user!.userId, search);

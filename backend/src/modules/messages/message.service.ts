@@ -5,6 +5,7 @@ import db from '../../config/database';
 import { AppError } from '../../shared/AppError';
 import { NotificationType } from '../../shared/enums';
 import { notificationService } from '../notifications/notification.service';
+import { documentService } from '../documents/document.service';
 import type { ConversationSummary, CreateConversationInput, InternalMessage } from './message.model';
 
 const mapParticipant = (row: Record<string, unknown>) => ({
@@ -34,6 +35,33 @@ const mapMessage = (row: Record<string, unknown>): InternalMessage => {
 };
 
 export const messageService = {
+  listContacts: async (userId: string, search?: string, documentId?: string) => {
+    const term = search?.trim().slice(0, 80) ?? '';
+    const result = await db.query<{ id: string; email: string; first_name: string | null; last_name: string | null; role: string }>(
+      `SELECT id, email, first_name, last_name, role FROM users
+       WHERE id <> $1 AND status = 'ACTIVE'
+         AND ($2 = '' OR email ILIKE $3 OR first_name ILIKE $3 OR last_name ILIKE $3)
+       ORDER BY first_name NULLS LAST, last_name NULLS LAST LIMIT 50`,
+      [userId, term, `%${term}%`]
+    );
+    if (documentId) {
+      const currentRole = await db.query<{ role: string }>('SELECT role FROM users WHERE id = $1', [userId]);
+      await documentService.findById(documentId, userId, currentRole.rows[0]?.role ?? 'CONSULTANT');
+    }
+    const contacts = [];
+    for (const row of result.rows) {
+      if (documentId) {
+        try {
+          await documentService.findById(documentId, row.id, row.role);
+        } catch (error) {
+          if (error instanceof AppError && [403, 404].includes(error.statusCode)) continue;
+          throw error;
+        }
+      }
+      contacts.push(mapParticipant(row));
+    }
+    return contacts;
+  },
   listConversations: async (userId: string, search?: string): Promise<ConversationSummary[]> => {
     const params: unknown[] = [userId];
     let searchClause = '';
@@ -57,6 +85,16 @@ export const messageService = {
 
     for (const row of result.rows as Array<Record<string, unknown>>) {
       const conversationId = row['id'] as string;
+
+      if (row['document_id']) {
+        try {
+          const currentRole = await db.query<{ role: string }>('SELECT role FROM users WHERE id = $1', [userId]);
+          await documentService.findById(row['document_id'] as string, userId, currentRole.rows[0]?.role ?? 'CONSULTANT');
+        } catch (error) {
+          if (error instanceof AppError && [403, 404].includes(error.statusCode)) continue;
+          throw error;
+        }
+      }
 
       const [participantsRes, lastMsgRes, unreadRes] = await Promise.all([
         db.query(
@@ -117,8 +155,8 @@ export const messageService = {
       throw AppError.badRequest('Une conversation doit inclure au moins un autre utilisateur');
     }
 
-    const usersCheck = await db.query<{ id: string }>(
-      'SELECT id FROM users WHERE id = ANY($1::uuid[])',
+    const usersCheck = await db.query<{ id: string; role: string }>(
+      "SELECT id, role FROM users WHERE id = ANY($1::uuid[]) AND status = 'ACTIVE'",
       [participantIds]
     );
     if (usersCheck.rows.length !== participantIds.length) {
@@ -126,39 +164,38 @@ export const messageService = {
     }
 
     if (input.documentId) {
-      const docCheck = await db.query('SELECT id FROM documents WHERE id = $1 AND deleted_at IS NULL', [
-        input.documentId,
-      ]);
-      if (!docCheck.rows[0]) {
-        throw AppError.notFound('Document lie');
+      for (const participant of usersCheck.rows) {
+        await documentService.findById(input.documentId, participant.id, participant.role);
       }
     }
 
     const conversationId = uuidv4();
-    await db.query(
+    await db.transaction(async (client) => {
+      await client.query(
       `INSERT INTO conversations (id, subject, document_id, created_by)
        VALUES ($1, $2, $3, $4)`,
       [conversationId, input.subject, input.documentId ?? null, userId]
-    );
+      );
 
-    const participantValues = participantIds.map((_, i) => `($1, $${i + 2})`).join(', ');
-    await db.query(
+      const participantValues = participantIds.map((_, i) => `($1, $${i + 2})`).join(', ');
+      await client.query(
       `INSERT INTO conversation_participants (conversation_id, user_id) VALUES ${participantValues}`,
       [conversationId, ...participantIds]
-    );
+      );
 
-    const msgId = uuidv4();
-    await db.query(
+      const msgId = uuidv4();
+      await client.query(
       `INSERT INTO internal_messages (id, conversation_id, sender_id, body, read_by)
        VALUES ($1, $2, $3, $4, $5::uuid[])`,
       [msgId, conversationId, userId, input.initialMessage, [userId]]
-    );
+      );
+    });
 
     const recipients = participantIds.filter((id) => id !== userId);
     await notificationService.broadcast(recipients, {
       type: NotificationType.INFO,
       title: `Nouveau message : ${input.subject}`,
-      message: input.initialMessage.slice(0, 140),
+      message: 'Vous avez recu un nouveau message interne.',
       preferenceKey: 'workflowNotif',
     });
 
@@ -169,12 +206,18 @@ export const messageService = {
   },
 
   ensureParticipant: async (conversationId: string, userId: string): Promise<void> => {
-    const res = await db.query(
-      'SELECT 1 FROM conversation_participants WHERE conversation_id = $1 AND user_id = $2',
+    const res = await db.query<{ document_id: string | null; role: string }>(
+      `SELECT c.document_id, u.role FROM conversation_participants cp
+       JOIN conversations c ON c.id = cp.conversation_id
+       JOIN users u ON u.id = cp.user_id AND u.status = 'ACTIVE'
+       WHERE cp.conversation_id = $1 AND cp.user_id = $2`,
       [conversationId, userId]
     );
     if (!res.rows[0]) {
       throw AppError.forbidden('Acces refuse a cette conversation');
+    }
+    if (res.rows[0].document_id) {
+      await documentService.findById(res.rows[0].document_id, userId, res.rows[0].role);
     }
   },
 
@@ -198,12 +241,14 @@ export const messageService = {
     await messageService.ensureParticipant(conversationId, userId);
 
     const msgId = uuidv4();
-    await db.query(
+    await db.transaction(async (client) => {
+      await client.query(
       `INSERT INTO internal_messages (id, conversation_id, sender_id, body, read_by)
        VALUES ($1, $2, $3, $4, $5::uuid[])`,
       [msgId, conversationId, userId, body, [userId]]
-    );
-    await db.query('UPDATE conversations SET updated_at = NOW() WHERE id = $1', [conversationId]);
+      );
+      await client.query('UPDATE conversations SET updated_at = NOW() WHERE id = $1', [conversationId]);
+    });
 
     const otherParticipants = await db.query<{ user_id: string }>(
       `SELECT user_id FROM conversation_participants
@@ -215,7 +260,7 @@ export const messageService = {
       {
         type: NotificationType.INFO,
         title: 'Nouveau message interne',
-        message: body.slice(0, 140),
+        message: 'Vous avez recu un nouveau message interne.',
         preferenceKey: 'workflowNotif',
       }
     );

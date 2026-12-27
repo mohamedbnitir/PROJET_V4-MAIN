@@ -26,6 +26,7 @@ interface AuthStoreState {
   bootstrap: () => Promise<void>;
   setDemoMode: (enabled: boolean) => void;
   login: (email: string, password: string) => Promise<{ requiresMFA: boolean }>;
+  register: (input: { email: string; password: string; firstName: string; lastName: string }) => Promise<void>;
   loginDemo: () => Promise<void>;
   verifyMFA: (totpToken: string) => Promise<void>;
   updateProfile: (input: { firstName: string; lastName: string }) => Promise<void>;
@@ -139,6 +140,21 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
         pendingMfa: null,
         error: null,
       });
+    },
+
+    register: async (input) => {
+      const session = sessionScope.current();
+      set({ error: null });
+      try {
+        await authService.register(input);
+        const user = await authService.getMe(false);
+        if (!sessionScope.isCurrent(session)) throw new Error('Session terminee.');
+        set({ user, isAuthenticated: true, isDemoMode: false, pendingMfa: null });
+      } catch (cause) {
+        const error = normalizeApiError(cause);
+        if (sessionScope.isCurrent(session)) set({ error: error.message });
+        throw error;
+      }
     },
 
     verifyMFA: async (totpToken) => {

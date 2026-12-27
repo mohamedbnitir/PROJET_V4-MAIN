@@ -17,8 +17,8 @@ import type { RootStackParamList } from '@/navigation/types';
 import { colors, radii, spacing } from '@/theme';
 import { useAuthStore } from '@/store/authStore';
 import { useMessageStore } from '@/store/messageStore';
-import { DEMO_USERS } from '@/data/demoData';
-import { ROLE_LABELS, formatShortDate } from '@/utils/formatters';
+import { formatShortDate } from '@/utils/formatters';
+import { RecipientPicker } from '@/components/messages/RecipientPicker';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { TextField } from '@/components/common/TextField';
@@ -43,9 +43,7 @@ export function ConversationsScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [subject, setSubject] = useState('');
   const [firstMessage, setFirstMessage] = useState('');
-  const [selectedUserId, setSelectedUserId] = useState(
-    DEMO_USERS.find((u) => u.id !== user?.id)?.id ?? DEMO_USERS[1]!.id
-  );
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchConversations(isDemoMode);
@@ -53,8 +51,8 @@ export function ConversationsScreen() {
 
   const handleCreate = async () => {
     if (!user) return;
-    if (!subject.trim() || !firstMessage.trim()) {
-      Alert.alert('Champs requis', 'Renseignez un sujet et un premier message.');
+    if (!subject.trim() || !firstMessage.trim() || !selectedUserId) {
+      Alert.alert('Champs requis', 'Choisissez un collègue, un sujet et un premier message.');
       return;
     }
 
@@ -70,6 +68,7 @@ export function ConversationsScreen() {
       );
       setSubject('');
       setFirstMessage('');
+      setSelectedUserId(null);
       setModalVisible(false);
       navigation.navigate('Chat', { conversationId: conv.id, subject: conv.subject });
     } catch (err) {
@@ -165,26 +164,7 @@ export function ConversationsScreen() {
           <Card style={styles.modalCard}>
             <Text style={styles.modalTitle}>Nouvelle conversation</Text>
 
-            <View style={styles.recipients}>
-              <Text style={styles.label}>Destinataire</Text>
-              {DEMO_USERS.filter((u) => u.id !== user?.id).map((candidate) => {
-                const active = selectedUserId === candidate.id;
-                return (
-                  <TouchableOpacity
-                    key={candidate.id}
-                    onPress={() => setSelectedUserId(candidate.id)}
-                    style={[styles.recipientItem, active && styles.recipientActive]}
-                  >
-                    <Text style={[styles.recipientName, active && styles.recipientNameActive]}>
-                      {candidate.firstName} {candidate.lastName}
-                    </Text>
-                    <Text style={[styles.recipientRole, active && styles.recipientNameActive]}>
-                      {ROLE_LABELS[candidate.role]}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            {modalVisible ? <RecipientPicker isDemo={isDemoMode} selectedId={selectedUserId} onSelect={setSelectedUserId} /> : null}
 
             <TextField
               label="Sujet"
@@ -204,7 +184,7 @@ export function ConversationsScreen() {
 
             <View style={styles.modalActions}>
               <Button label="Annuler" variant="outline" style={styles.flex} onPress={() => setModalVisible(false)} />
-              <Button label="Envoyer" loading={isSending} style={styles.flex} onPress={() => void handleCreate()} />
+              <Button label="Envoyer" loading={isSending} disabled={!selectedUserId} style={styles.flex} onPress={() => void handleCreate()} />
             </View>
           </Card>
         </View>
@@ -273,21 +253,6 @@ const styles = StyleSheet.create({
   },
   modalCard: { gap: spacing.md },
   modalTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-  label: { fontSize: 13, fontWeight: '600', color: colors.text },
-  recipients: { gap: spacing.xs },
-  recipientItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  recipientActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  recipientName: { fontSize: 13, fontWeight: '600', color: colors.text },
-  recipientRole: { fontSize: 12, color: colors.textSecondary },
-  recipientNameActive: { color: colors.primary },
   multiline: { minHeight: 72, textAlignVertical: 'top' },
   modalActions: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },

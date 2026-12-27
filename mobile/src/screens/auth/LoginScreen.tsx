@@ -103,6 +103,7 @@ export function LoginScreen({ navigation }: Props) {
               onPress={handleSubmit}
               loading={submitting}
             />
+            {!isDemoMode ? <Button label="Créer un compte" variant="outline" onPress={() => navigation.navigate('Register')} /> : null}
 
             {DEMO_MODE_AVAILABLE ? (
               <View style={styles.demoSection}>

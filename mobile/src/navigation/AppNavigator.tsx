@@ -9,6 +9,7 @@ import { useMessageStore } from '@/store/messageStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { LoadingState } from '@/components/common/StateViews';
 import { LoginScreen } from '@/screens/auth/LoginScreen';
+import { RegisterScreen } from '@/screens/auth/RegisterScreen';
 import { MfaScreen } from '@/screens/auth/MfaScreen';
 import { DashboardScreen } from '@/screens/dashboard/DashboardScreen';
 import { DocumentsScreen } from '@/screens/documents/DocumentsScreen';
@@ -122,6 +123,7 @@ export function AppNavigator() {
               component={MfaScreen}
               options={{ title: 'Verification MFA' }}
             />
+            <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Créer un compte' }} />
           </>
         ) : (
           <>

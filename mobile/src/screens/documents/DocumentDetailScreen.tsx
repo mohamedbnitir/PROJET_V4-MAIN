@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -15,7 +15,10 @@ import { colors, spacing } from '@/theme';
 import { useAuthStore } from '@/store/authStore';
 import { useDocumentStore } from '@/store/documentStore';
 import { useMessageStore } from '@/store/messageStore';
-import { DEMO_USERS } from '@/data/demoData';
+import { documentService } from '@/services/documentService';
+import { sessionScope } from '@/services/sessionScope';
+import type { GedDocument } from '@/types';
+import { RecipientPicker } from '@/components/messages/RecipientPicker';
 import {
   CATEGORY_LABELS,
   CONFIDENTIALITY_LABELS,
@@ -27,7 +30,7 @@ import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Card } from '@/components/common/Card';
 import { TextField } from '@/components/common/TextField';
-import { EmptyState } from '@/components/common/StateViews';
+import { EmptyState, ErrorBanner, LoadingState } from '@/components/common/StateViews';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DocumentDetail'>;
 
@@ -40,31 +43,54 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
   const [busy, setBusy] = useState(false);
   const [rejectVisible, setRejectVisible] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [discussionVisible, setDiscussionVisible] = useState(false);
+  const [recipientId, setRecipientId] = useState<string | null>(null);
+  const [loadedDoc, setLoadedDoc] = useState<GedDocument | null>(null);
+  const [loadingDoc, setLoadingDoc] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
-  const doc = documents.find((d) => d.id === documentId);
+  const doc = documents.find((d) => d.id === documentId) ?? loadedDoc;
+
+  useEffect(() => {
+    if (documents.some((item) => item.id === documentId)) return;
+    let active = true;
+    const session = sessionScope.current();
+    setLoadingDoc(true);
+    documentService.getById(documentId, isDemoMode)
+      .then((result) => {
+        if (active && sessionScope.isCurrent(session)) { setLoadedDoc(result); setLoadError(null); }
+      })
+      .catch((cause: unknown) => {
+        if (active && sessionScope.isCurrent(session)) setLoadError(cause instanceof Error ? cause.message : 'Document indisponible');
+      })
+      .finally(() => { if (active && sessionScope.isCurrent(session)) setLoadingDoc(false); });
+    return () => { active = false; };
+  }, [documentId, isDemoMode, retry]);
 
   if (!doc) {
     return (
       <SafeAreaView style={styles.safe}>
-        <EmptyState
+        {loadingDoc ? <LoadingState message="Chargement du document..." /> : loadError ? <View style={styles.content}><ErrorBanner message={loadError} /><Button label="Réessayer" onPress={() => setRetry((value) => value + 1)} /></View> : <EmptyState
           icon="document-outline"
           title="Document introuvable"
           description="Ce document n'est plus disponible dans la liste courante."
           actionLabel="Retour"
           onAction={() => navigation.goBack()}
-        />
+        />}
       </SafeAreaView>
     );
   }
 
   const canApprove =
     user && ['ADMIN', 'CADRE', 'INSPECTEUR'].includes(user.role) && doc.status === 'EN_ATTENTE';
-  const canSubmit = doc.status === 'BROUILLON';
+  const canSubmit = doc.status === 'BROUILLON' && user?.id === doc.uploadedBy;
 
   const runAction = async (fn: () => Promise<void>, successMessage: string) => {
     setBusy(true);
     try {
       await fn();
+      if (loadedDoc) setLoadedDoc(await documentService.getById(documentId, isDemoMode));
       Alert.alert('Succes', successMessage);
     } catch (err) {
       Alert.alert('Erreur', err instanceof Error ? err.message : 'Action impossible');
@@ -74,13 +100,12 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
   };
 
   const handleOpenDiscussion = async () => {
-    if (!user) return;
-    const recipient = DEMO_USERS.find((u) => u.id !== user.id)?.id ?? user.id;
+    if (!user || !recipientId) return;
     await runAction(async () => {
       const conv = await createConversation(
         {
           subject: `Suivi : ${doc.title}`,
-          participantIds: [recipient],
+          participantIds: [recipientId],
           documentId: doc.id,
           documentTitle: doc.title,
           initialMessage: `Discussion ouverte concernant le document "${doc.title}" (${doc.version}).`,
@@ -88,6 +113,8 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
         user,
         isDemoMode
       );
+      setDiscussionVisible(false);
+      setRecipientId(null);
       navigation.navigate('Chat', { conversationId: conv.id, subject: conv.subject });
     }, 'Conversation creee.');
   };
@@ -173,10 +200,23 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
             label="Ouvrir une discussion sur ce document"
             variant="secondary"
             disabled={busy}
-            onPress={() => void handleOpenDiscussion()}
+            onPress={() => setDiscussionVisible(true)}
           />
         </View>
       </ScrollView>
+
+      <Modal visible={discussionVisible} transparent animationType="slide" onRequestClose={() => setDiscussionVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <Card style={styles.modalCard}>
+            <Text style={styles.sectionTitle}>Discussion sur le document</Text>
+            {discussionVisible ? <RecipientPicker isDemo={isDemoMode} documentId={doc.id} selectedId={recipientId} onSelect={setRecipientId} /> : null}
+            <View style={styles.rowActions}>
+              <Button label="Annuler" variant="outline" style={styles.flex} onPress={() => setDiscussionVisible(false)} />
+              <Button label="Créer" style={styles.flex} disabled={!recipientId || busy} onPress={() => void handleOpenDiscussion()} />
+            </View>
+          </Card>
+        </View>
+      </Modal>
 
       <Modal visible={rejectVisible} transparent animationType="fade" onRequestClose={() => setRejectVisible(false)}>
         <View style={styles.modalBackdrop}>

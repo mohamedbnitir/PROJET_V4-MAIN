@@ -1,5 +1,5 @@
 import { DEMO_CONVERSATIONS, DEMO_CURRENT_USER, DEMO_MESSAGES, DEMO_USERS } from '@/data/demoData';
-import type { ApiEnvelope, ConversationSummary, InternalMessage, UserProfile } from '@/types';
+import type { ApiEnvelope, ConversationParticipant, ConversationSummary, InternalMessage, UserProfile } from '@/types';
 import { apiClient, normalizeApiError } from './apiClient';
 
 let demoConversations: ConversationSummary[] = DEMO_CONVERSATIONS.map((c) => ({
@@ -26,6 +26,22 @@ export function resetDemoMessages(): void {
 }
 
 export const messageService = {
+  async listContacts(isDemo: boolean, search = '', documentId?: string): Promise<ConversationParticipant[]> {
+    if (isDemo) {
+      return DEMO_USERS.filter((user) => user.id !== DEMO_CURRENT_USER.id)
+        .filter((user) => `${user.firstName} ${user.lastName} ${user.email}`.toLowerCase().includes(search.toLowerCase()))
+        .map(({ id, email, firstName, lastName, role }) => ({ id, email, firstName, lastName, role }));
+    }
+    const query = new URLSearchParams();
+    if (search.trim()) query.set('search', search.trim());
+    if (documentId) query.set('documentId', documentId);
+    try {
+      const res = await apiClient.get<ApiEnvelope<ConversationParticipant[]>>(`/messages/contacts?${query}`);
+      return res.data.data ?? [];
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
+  },
   async listConversations(isDemo: boolean, search?: string): Promise<ConversationSummary[]> {
     if (isDemo) {
       const q = search?.trim().toLowerCase() ?? '';

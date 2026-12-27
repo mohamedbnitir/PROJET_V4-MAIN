@@ -10,6 +10,7 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   Login: undefined;
+  Register: undefined;
   Mfa: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   DocumentDetail: { documentId: string };

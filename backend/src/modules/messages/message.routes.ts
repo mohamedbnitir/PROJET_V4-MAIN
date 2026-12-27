@@ -8,6 +8,7 @@ const router = Router();
 
 router.use(authenticate);
 
+router.get('/contacts', messageController.listContacts);
 router.get('/conversations', messageController.listConversations);
 router.post('/conversations', messageController.createConversation);
 router.get('/conversations/:conversationId/messages', messageController.listMessages);

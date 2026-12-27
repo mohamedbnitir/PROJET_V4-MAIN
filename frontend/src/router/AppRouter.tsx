@@ -27,6 +27,7 @@ const UserManagementPage = lazy(() =>
 const NotificationsPage = lazy(() =>
   import('@/pages/NotificationsPage').then((module) => ({ default: module.NotificationsPage }))
 );
+const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((module) => ({ default: module.MessagesPage })));
 const ActivityPage = lazy(() => import('@/pages/ActivityPage').then((module) => ({ default: module.ActivityPage })));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((module) => ({ default: module.SettingsPage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })));
@@ -114,6 +115,7 @@ export function AppRouter() {
           )}
         />
         <Route path="notifications" element={withSuspense(<NotificationsPage />)} />
+        <Route path="messages" element={withSuspense(<MessagesPage />)} />
         <Route path="activity" element={withSuspense(<ActivityPage />)} />
         <Route path="settings" element={withSuspense(<SettingsPage />)} />
       </Route>

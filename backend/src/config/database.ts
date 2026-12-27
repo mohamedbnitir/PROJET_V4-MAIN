@@ -143,7 +143,7 @@ const close = async (): Promise<void> => {
 // ─────────────────────────────────────────────
 export const connectDatabase = async (): Promise<void> => {
   try {
-    await healthCheck();
+    if (!(await healthCheck())) throw new Error('PostgreSQL indisponible');
     logger.info(`[DB] Connecté à PostgreSQL — ${env.DB_HOST}:${env.DB_PORT}/${env.DB_NAME}`);
   } catch (err) {
     const error = err as Error;
