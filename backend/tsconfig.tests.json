@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./.test-dist",
+    "rootDir": "./",
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "tsBuildInfoFile": "./.test-dist/tsconfig.tests.tsbuildinfo"
+  },
+  "include": [
+    "src/shared/AppError.ts",
+    "src/shared/enums.ts",
+    "src/modules/auth/auth.validation.ts",
+    "src/modules/documents/document.validation.ts",
+    "tests/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
+}

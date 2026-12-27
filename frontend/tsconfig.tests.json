@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "outDir": "./.test-dist",
+    "rootDir": "./src",
+    "tsBuildInfoFile": "./.test-dist/tsconfig.tests.tsbuildinfo"
+  },
+  "include": [
+    "src/types/document.types.ts",
+    "src/types/audit.types.ts",
+    "src/utils/documentAI.ts",
+    "src/utils/auditAI.ts",
+    "src/utils/documentAIAnalytics.ts",
+    "src/utils/documentQualityAnalytics.ts",
+    "src/utils/documentDistributionAnalytics.ts"
+  ]
+}
