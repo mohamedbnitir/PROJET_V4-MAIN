@@ -26,6 +26,7 @@ import workflowRoutes from './modules/workflow/workflow.routes';
 import notificationRoutes from './modules/notifications/notification.routes';
 import adminRoutes from './modules/admin/admin.routes';
 import aiRoutes from './modules/ai/ai.routes';
+import messageRoutes from './modules/messages/message.routes';
 
 // ─────────────────────────────────────────────
 // Création de l'application Express
@@ -128,6 +129,7 @@ const createApp = (): Application => {
   app.use(`${API}/notifications`, notificationRoutes);
   app.use(`${API}/admin`, adminRoutes);
   app.use(`${API}/ai`, aiRoutes);
+  app.use(`${API}/messages`, messageRoutes);
 
   // ─────────────────────────────────────────────
   // Gestionnaires d'erreurs (doivent être en dernier)

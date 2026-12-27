@@ -41,6 +41,11 @@ export interface ResetPasswordInput {
   newPassword: string;
 }
 
+export interface UpdateProfileInput {
+  firstName?: string | null;
+  lastName?: string | null;
+}
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_MIN_LENGTH = 8;
 
@@ -179,4 +184,43 @@ export function validateResetPasswordInput(body: unknown): ResetPasswordInput {
     token: data.token as string,
     newPassword: data.newPassword as string,
   };
+}
+
+export function validateUpdateProfileInput(body: unknown): UpdateProfileInput {
+  const data = (body ?? {}) as Record<string, unknown>;
+  const result: UpdateProfileInput = {};
+
+  if (data.firstName !== undefined) {
+    if (data.firstName === null) {
+      result.firstName = null;
+    } else if (typeof data.firstName !== 'string') {
+      throw new AppError('firstName doit etre une chaine de caracteres', HttpStatus.BAD_REQUEST);
+    } else {
+      const trimmed = data.firstName.trim();
+      if (trimmed.length > 100) {
+        throw new AppError('firstName ne peut pas depasser 100 caracteres', HttpStatus.BAD_REQUEST);
+      }
+      result.firstName = trimmed || null;
+    }
+  }
+
+  if (data.lastName !== undefined) {
+    if (data.lastName === null) {
+      result.lastName = null;
+    } else if (typeof data.lastName !== 'string') {
+      throw new AppError('lastName doit etre une chaine de caracteres', HttpStatus.BAD_REQUEST);
+    } else {
+      const trimmed = data.lastName.trim();
+      if (trimmed.length > 100) {
+        throw new AppError('lastName ne peut pas depasser 100 caracteres', HttpStatus.BAD_REQUEST);
+      }
+      result.lastName = trimmed || null;
+    }
+  }
+
+  if (Object.keys(result).length === 0) {
+    throw new AppError('Aucune donnee de profil valide a mettre a jour', HttpStatus.BAD_REQUEST);
+  }
+
+  return result;
 }

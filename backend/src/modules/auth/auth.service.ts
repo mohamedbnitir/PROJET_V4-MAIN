@@ -386,8 +386,20 @@ export const authService = {
     return newTokens;
   },
 
-  logout: async (accessToken: string, userId: string, ipAddress: string): Promise<void> => {
+  logout: async (accessToken: string, userId: string, ipAddress: string, refreshToken?: string): Promise<void> => {
     await redisService.blacklistToken(accessToken, 15 * 60);
+
+    if (refreshToken) {
+      try {
+        const refreshPayload = verifyRefreshToken(refreshToken);
+        await redisService.blacklistToken(refreshToken, 7 * 24 * 60 * 60);
+        if (refreshPayload.tokenFamily) {
+          await redisService.del(`${TOKEN_FAMILY_PREFIX}${refreshPayload.tokenFamily}`);
+        }
+      } catch {
+        // Refresh token deja expire ou invalide : on ignore lors du logout
+      }
+    }
 
     await createAuditLog({
       userId,
@@ -397,6 +409,66 @@ export const authService = {
     });
 
     logger.info(`[Auth] Déconnexion — userId : ${userId}`);
+  },
+
+  updateProfile: async (
+    userId: string,
+    updates: { firstName?: string | null; lastName?: string | null },
+    ipAddress: string
+  ) => {
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    let idx = 1;
+
+    if (updates.firstName !== undefined) {
+      fields.push(`first_name = $${idx++}`);
+      values.push(updates.firstName);
+    }
+    if (updates.lastName !== undefined) {
+      fields.push(`last_name = $${idx++}`);
+      values.push(updates.lastName);
+    }
+    if (fields.length === 0) {
+      throw AppError.badRequest('Aucune donnee de profil a mettre a jour');
+    }
+
+    fields.push('updated_at = NOW()');
+    values.push(userId);
+
+    const result = await db.query(
+      `UPDATE users
+       SET ${fields.join(', ')}
+       WHERE id = $${idx}
+       RETURNING id, email, role, status, first_name, last_name, mfa_enabled, created_at, updated_at`,
+      values
+    );
+
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    if (!row) {
+      throw AppError.notFound('Utilisateur');
+    }
+
+    await createAuditLog({
+      userId,
+      action: AuditAction.USER_UPDATE,
+      resourceType: 'user',
+      resourceId: userId,
+      ipAddress,
+      details: { event: 'profile_updated', fields: Object.keys(updates) },
+      success: true,
+    });
+
+    return {
+      id: row['id'] as string,
+      email: row['email'] as string,
+      role: row['role'] as string,
+      status: row['status'] as string,
+      firstName: (row['first_name'] as string | null) ?? null,
+      lastName: (row['last_name'] as string | null) ?? null,
+      mfaEnabled: Boolean(row['mfa_enabled']),
+      createdAt: row['created_at'],
+      updatedAt: row['updated_at'],
+    };
   },
 
   invalidateAllSessions: async (userId: string): Promise<void> => {

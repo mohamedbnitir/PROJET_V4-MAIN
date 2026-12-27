@@ -12,15 +12,32 @@ import {
   validateRegisterInput,
   validateMfaVerifyInput,
   validateMfaEnableInput,
-  validateRefreshInput,
   validateChangePasswordInput,
   validateForgotPasswordInput,
   validateResetPasswordInput,
+  validateUpdateProfileInput,
 } from './auth.validation';
 
 // ─────────────────────────────────────────────
-// Helpers — cookies sécurisés
+// Helpers — cookies sécurisés & clients mobiles
 // ─────────────────────────────────────────────
+
+const isMobileClient = (req: Request): boolean => {
+  const clientType = req.headers['x-client-type'];
+  return typeof clientType === 'string' && clientType.toLowerCase() === 'mobile';
+};
+
+const formatUserProfile = (row: Record<string, unknown>) => ({
+  id: row['id'] as string,
+  email: row['email'] as string,
+  role: row['role'] as string,
+  status: row['status'] as string,
+  firstName: (row['first_name'] as string | null) ?? null,
+  lastName: (row['last_name'] as string | null) ?? null,
+  mfaEnabled: Boolean(row['mfa_enabled']),
+  createdAt: row['created_at'],
+  updatedAt: row['updated_at'],
+});
 
 const isProduction = env.NODE_ENV === 'production';
 
@@ -70,14 +87,16 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     input.lastName
   );
 
-  // Si le résultat contient des tokens, les placer dans les cookies
+  // Si le résultat contient des tokens, les placer dans les cookies (web)
   if (result.tokens) {
     setAuthCookies(res, result.tokens);
   }
 
-  // Renvoyer la réponse sans les tokens dans le body
-  const { tokens: _tokens, ...safeResult } = result;
-  ApiResponse.created(res, safeResult, 'Compte créé avec succès');
+  // Web : ne jamais exposer les tokens dans le body (HttpOnly cookies).
+  // Mobile (X-Client-Type: mobile) : renvoyer la paire de tokens pour stockage SecureStore.
+  const { tokens, ...safeResult } = result;
+  const payload = isMobileClient(req) && tokens ? { ...safeResult, tokens } : safeResult;
+  ApiResponse.created(res, payload, 'Compte créé avec succès');
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
@@ -95,14 +114,15 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  // Login réussi — placer les tokens dans les cookies
+  // Login réussi — placer les tokens dans les cookies (web)
   if (result.tokens) {
     setAuthCookies(res, result.tokens);
   }
 
-  // Renvoyer la réponse sans les tokens dans le body
-  const { tokens: _tokens, ...safeResult } = result;
-  ApiResponse.success(res, safeResult, 'Connexion réussie');
+  // Mobile (X-Client-Type: mobile) : renvoyer la paire de tokens pour stockage SecureStore.
+  const { tokens, ...safeResult } = result;
+  const payload = isMobileClient(req) && tokens ? { ...safeResult, tokens } : safeResult;
+  ApiResponse.success(res, payload, 'Connexion réussie');
 };
 
 export const verifyMFA = async (req: Request, res: Response): Promise<void> => {
@@ -113,7 +133,8 @@ export const verifyMFA = async (req: Request, res: Response): Promise<void> => {
   // Placer les tokens dans les cookies
   setAuthCookies(res, tokens);
 
-  ApiResponse.success(res, { verified: true }, 'MFA vérifié avec succès');
+  const payload = isMobileClient(req) ? { verified: true, tokens } : { verified: true };
+  ApiResponse.success(res, payload, 'MFA vérifié avec succès');
 };
 
 export const setupMFA = async (req: Request, res: Response): Promise<void> => {
@@ -163,7 +184,8 @@ export const refresh = async (req: Request, res: Response): Promise<void> => {
   // Mettre à jour les cookies avec les nouveaux tokens
   setAuthCookies(res, tokens);
 
-  ApiResponse.success(res, { refreshed: true }, 'Tokens rafraîchis');
+  const payload = isMobileClient(req) ? { refreshed: true, tokens } : { refreshed: true };
+  ApiResponse.success(res, payload, 'Tokens rafraîchis');
 };
 
 export const logout = async (req: Request, res: Response): Promise<void> => {
@@ -171,6 +193,9 @@ export const logout = async (req: Request, res: Response): Promise<void> => {
   const token =
     (req.cookies as Record<string, string>)?.access_token ??
     extractBearerToken(req.headers['authorization']);
+  const refreshToken =
+    (req.cookies as Record<string, string>)?.refresh_token ??
+    (req.body as { refreshToken?: string })?.refreshToken;
 
   if (!token) {
     ApiResponse.error(res, 'Token manquant', HttpStatus.UNAUTHORIZED);
@@ -184,7 +209,7 @@ export const logout = async (req: Request, res: Response): Promise<void> => {
   }
 
   const ipAddress = req.ip ?? req.socket.remoteAddress ?? 'unknown';
-  await authService.logout(token, userId, ipAddress);
+  await authService.logout(token, userId, ipAddress, refreshToken);
 
   // Effacer les cookies
   clearAuthCookies(res);
@@ -196,16 +221,24 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
   const userId = req.user!.userId;
   const result = await import('../../config/database').then((m) =>
     m.default.query(
-      'SELECT id, email, role, status, first_name, last_name, mfa_enabled, created_at FROM users WHERE id = $1',
+      'SELECT id, email, role, status, first_name, last_name, mfa_enabled, created_at, updated_at FROM users WHERE id = $1',
       [userId]
     )
   );
-  const user = result.rows[0];
+  const user = result.rows[0] as Record<string, unknown> | undefined;
   if (!user) {
     ApiResponse.error(res, 'Utilisateur introuvable', HttpStatus.NOT_FOUND);
     return;
   }
-  ApiResponse.success(res, user, 'Profil utilisateur');
+  ApiResponse.success(res, formatUserProfile(user), 'Profil utilisateur');
+};
+
+export const updateMe = async (req: Request, res: Response): Promise<void> => {
+  const input = validateUpdateProfileInput(req.body);
+  const userId = req.user!.userId;
+  const ipAddress = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+  const updated = await authService.updateProfile(userId, input, ipAddress);
+  ApiResponse.success(res, updated, 'Profil mis à jour avec succès');
 };
 
 export const forgotPassword = async (req: Request, res: Response): Promise<void> => {

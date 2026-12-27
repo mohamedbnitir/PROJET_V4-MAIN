@@ -16,6 +16,7 @@ router.post('/reset-password', authRateLimiter, authController.resetPassword);
 
 router.post('/refresh', authController.refresh);
 router.get('/me', authenticate, authController.getMe);
+router.patch('/me', authenticate, authController.updateMe);
 router.post('/logout', authenticate, authController.logout);
 router.patch('/password', authenticate, authController.changePassword);
 router.post('/mfa/setup', authenticate, authController.setupMFA);

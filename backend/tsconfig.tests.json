@@ -11,8 +11,10 @@
   "include": [
     "src/shared/AppError.ts",
     "src/shared/enums.ts",
+    "src/middlewares/sanitize.ts",
     "src/modules/auth/auth.validation.ts",
     "src/modules/documents/document.validation.ts",
+    "src/modules/messages/message.validation.ts",
     "tests/**/*.ts"
   ],
   "exclude": [
